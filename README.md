@@ -6,10 +6,9 @@
 
 <p align="center">A lightweight, blazing-fast macOS companion that turns your notch into a sheltered harbor for your active files and tools.</p>
 
-<p align="center">
-  <img src="docs/media/notchcove-0.1.11.gif" width="720" alt="NotchCove 0.1.11: the shelf opens only when you mean it">
-  <br><sub>🔊 <a href="https://github.com/amantibrewal310/NotchCove/releases/download/v0.1.11/notchcove-0.1.11.mp4">Full-quality video with sound (MP4)</a>. Music: Sascha Ende, ende.app (CC BY 4.0)</sub>
-</p>
+https://github.com/user-attachments/assets/89d6a6f0-06c7-46ac-b563-c3c86dcc8e98
+
+<p align="center"><sub>NotchCove 0.1.11: the shelf opens only when you mean it. Music: Sascha Ende, ende.app (CC BY 4.0)</sub></p>
 
 Built with a **Rust core engine** for high-performance file management and temporary staging, paired with a **Swift/SwiftUI native shell** for 120Hz ProMotion spring animations and frosted glass materials.
 

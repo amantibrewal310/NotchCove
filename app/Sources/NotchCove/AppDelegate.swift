@@ -61,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         addChoices("Agent", to: menu) { manager.setAgent($0) }
         addChoices("Agent Terminal", to: menu, isAvailable: \.isInstalled) { TerminalApp.current = $0 }
+        addChoices("Agent Handoff", to: menu) { AgentHandoffMode.current = $0 }
+        menu.addItem(ClosureMenuItem("Edit Agent Prompt…") { AgentHandoff.editPrompt() })
         addToggle("Keep Items After Dragging Out", to: menu, isOn: { DragOutCoordinator.keepItems }) {
             DragOutCoordinator.keepItems.toggle()
         }

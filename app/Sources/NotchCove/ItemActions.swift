@@ -178,9 +178,19 @@ enum ItemActions {
         let airDropItem = ClosureMenuItem("AirDrop\(noun)", symbol: "airplayaudio", key: "r") { airDrop(items) }
         airDropItem.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(airDropItem)
-        let agentItem = ClosureMenuItem("Open in \(CodingAgent.current.title)", symbol: "terminal", key: "a") { handToAgent(items) }
-        agentItem.keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(agentItem)
+        let urls = items.map(\.url)
+        let pasteItem = ClosureMenuItem("Paste Into \(TerminalApp.current.title)", symbol: "text.insert") {
+            AgentHandoff.pasteIntoTerminal(urls)
+        }
+        let sessionItem = ClosureMenuItem("Open in New \(CodingAgent.current.title) Session", symbol: "terminal") {
+            AgentHandoff.startSession(urls)
+        }
+        // ⇧⌘A does what the agent card does.
+        let shortcutItem = AgentHandoffMode.current == .pasteIntoTerminal ? pasteItem : sessionItem
+        shortcutItem.keyEquivalent = "a"
+        shortcutItem.keyEquivalentModifierMask = [.command, .shift]
+        menu.addItem(pasteItem)
+        menu.addItem(sessionItem)
         menu.addItem(ClosureMenuItem("Compress\(noun)", symbol: "doc.zipper") { compress(items) })
         menu.addItem(.separator())
 

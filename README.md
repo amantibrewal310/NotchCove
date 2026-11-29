@@ -27,8 +27,10 @@ Built with a **Rust core engine** for high-performance file management and tempo
   - **One-Click Sharing & Keyboard Shortcut**: Click the AirDrop shelf card or header button, or press **⇧⌘R** to AirDrop selected (or all) items instantly.
   - Toggle anytime via *Settings → Show AirDrop Target on Shelf*.
 - **Hand files to a coding agent**
-  - An **agent card** sits beside AirDrop. Drop files on it, or drag shelf cards onto it, and your coding agent opens in a new terminal window with their paths in its first prompt. Click the card, right-click → *Open in …*, or press **⇧⌘A** to send the selection (or everything).
-  - Drop a single folder and the agent simply starts in that folder. With several files it starts in the deepest folder they share.
+  - An **agent card** sits beside AirDrop. Drop files on it, or drag shelf cards onto it, and their paths are pasted into the front window of your terminal, ready for the agent already running there (Claude Code attaches screenshots pasted this way). Nothing is sent until you press Return, so you can add a few words first. Click the card, or press **⇧⌘A**, to hand over the selection (or everything).
+  - Pasting takes Accessibility permission, asked for the first time. Without it, the paths are left on the clipboard and the terminal is brought forward, so ⌘V finishes the job. Your clipboard is restored after the paste.
+  - Prefer a fresh session? Set *Settings → Agent Handoff → Start New Session*, or right-click → *Open in New … Session*. Your agent opens in a new terminal window with the paths in its first prompt, which you can reword in *Settings → Edit Agent Prompt…*. If the terminal has no window open, a new session starts anyway.
+  - Drop a single folder and a new session simply starts in that folder. With several files it starts in the deepest folder they share.
   - Agents: **Claude Code**, **Codex**, **Pi**, **OpenCode** (*Settings → Agent*). Terminals: **Ghostty**, **iTerm**, **Terminal**, **WezTerm**, **kitty**, **Alacritty**; only installed ones are listed, and an installed third-party terminal is picked by default (*Settings → Agent Terminal*).
   - It runs your own CLI through your login shell, so your PATH (nvm, Homebrew) and sign-ins apply. No API keys, no network, no Automation prompt. When the agent exits, the window stays open as a normal shell.
   - Hide it with *Settings → Show Agent Target on Shelf*.
@@ -49,7 +51,7 @@ Built with a **Rust core engine** for high-performance file management and tempo
 - **Removing items** plays a small poof over the card, like Dropzone.
 - **Launch at Login** from the settings menu.
 - **Themes**: *Lantern* (warm amber, the default), *Graphite* (system blue) or *Signal* (vivid pink). The shelf stays black in all three.
-- **Settings** (menu bar icon, the gear in the shelf header, or right-click the shelf): *Open Shelf While Dragging*, *Theme*, *Shelf Size* (Compact / Regular / Large), *Auto-Clear Items*, *Screenshots*, *Show Item Count Beside Notch*, *Always Show Virtual Notch*, *Show AirDrop Target on Shelf*, *Show Agent Target on Shelf*, *Agent*, *Agent Terminal*, *Keep Items After Dragging Out*, *Hide Menu Bar Icon*, *Launch at Login*, *Open Cove Inbox Folder*.
+- **Settings** (menu bar icon, the gear in the shelf header, or right-click the shelf): *Open Shelf While Dragging*, *Theme*, *Shelf Size* (Compact / Regular / Large), *Auto-Clear Items*, *Screenshots*, *Show Item Count Beside Notch*, *Always Show Virtual Notch*, *Show AirDrop Target on Shelf*, *Show Agent Target on Shelf*, *Agent*, *Agent Terminal*, *Agent Handoff*, *Edit Agent Prompt…*, *Keep Items After Dragging Out*, *Hide Menu Bar Icon*, *Launch at Login*, *Open Cove Inbox Folder*.
   With the icon hidden, open NotchCove again (Spotlight or Finder) to bring it back.
   To preview the external-display look on a MacBook: `defaults write com.notchcove.app ForceVirtualNotch -bool YES`.
 - **Lightweight**: ~0% CPU at idle and while the pointer moves, ~0.5% during mouse drags, ~15–30 MB of memory, and a ~900 KB app bundle.
@@ -79,7 +81,7 @@ NotchCove/
 │   │   ├── DropIngest.swift      # Files, promises, images, links, text → shelf, AirDrop & agent
 │   │   ├── DragOut.swift         # Drag source, card mouse handling, internal card drags
 │   │   ├── ItemActions.swift     # Quick Look, context-menu actions, AirDrop service delegate
-│   │   ├── AgentHandoff.swift    # Opens Claude Code / Codex / Pi / OpenCode in a terminal
+│   │   ├── AgentHandoff.swift    # Pastes into the open terminal, or opens Claude Code / Codex / Pi / OpenCode
 │   │   ├── Thumbnails.swift      # Quick Look thumbnails
 │   │   ├── HotKey.swift          # Global ⌃⌥C shortcut (Carbon)
 │   │   └── RustBridge.swift      # Swift wrapper over Rust C-ABI

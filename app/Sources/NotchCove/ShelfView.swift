@@ -428,7 +428,10 @@ private extension DropTarget {
         self == .agent ? NotchWindowManager.shared.agent.shortTitle : "AirDrop"
     }
 
-    var releaseTitle: String { self == .agent ? "Release to open" : "Release to send" }
+    var releaseTitle: String {
+        guard self == .agent else { return "Release to send" }
+        return AgentHandoffMode.current == .pasteIntoTerminal ? "Release to paste" : "Release to open"
+    }
 }
 
 /// Drop zone of a pinned target, shown beside Stash while dragging.
@@ -492,7 +495,7 @@ private struct PinnedTargetCard: View {
         .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isTargeted)
         .overlay(PinnedTargetInteractionView(target: target))
         .accessibilityLabel(target == .agent
-            ? "\(manager.agent.title). Drop files to open them in a terminal, or click to open the selection."
+            ? "\(manager.agent.title). Drop files to hand them to the agent, or click to hand over the selection."
             : "AirDrop. Drop files to send, or click to send the selection.")
     }
 }

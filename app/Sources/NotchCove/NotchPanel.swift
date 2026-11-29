@@ -263,6 +263,7 @@ final class HotZonePanel: NSPanel {
         animationBehavior = .none
         // Set explicitly, so the window takes events over its transparent pixels.
         ignoresMouseEvents = false
+        acceptsMouseMovedEvents = true
         contentView = ZoneView()
     }
 
@@ -279,7 +280,7 @@ final class HotZonePanel: NSPanel {
             if let trackingArea { removeTrackingArea(trackingArea) }
             let area = NSTrackingArea(
                 rect: bounds,
-                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
                 owner: self
             )
             addTrackingArea(area)
@@ -287,6 +288,11 @@ final class HotZonePanel: NSPanel {
         }
 
         override func mouseEntered(with event: NSEvent) {
+            MainActor.assumeIsolated { NotchWindowManager.shared.pointerMoved(to: NSEvent.mouseLocation) }
+        }
+
+        // Moves too, so the shelf can tell a pointer resting here from one passing through.
+        override func mouseMoved(with event: NSEvent) {
             MainActor.assumeIsolated { NotchWindowManager.shared.pointerMoved(to: NSEvent.mouseLocation) }
         }
 

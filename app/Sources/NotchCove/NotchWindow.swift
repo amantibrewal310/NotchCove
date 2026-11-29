@@ -294,6 +294,12 @@ final class NotchWindowManager: NSObject, ObservableObject {
     private var menuIsTracking = false
     /// After closing with the pointer still on the notch, don't reopen until it leaves.
     private var hoverSuppressedUntilExit = false
+    /// Where the pointer last settled on the closed notch, and whether it slid
+    /// in from the side (along the menu bar) rather than up from below.
+    private var hoverAnchor: NSPoint?
+    private var hoverEnteredFromSide = false
+    /// Moving less than this counts as resting on the notch.
+    private static let hoverRestRadius: CGFloat = 6
 
     private let engine = CoveEngine.shared
     static let openAnimation = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -405,9 +411,9 @@ final class NotchWindowManager: NSObject, ObservableObject {
         (isExpanded ? metrics.shelfRect : collapsedFrame).insetBy(dx: 0, dy: -2)
     }
 
-    /// Drags inside this band get checked for files; the magnet zone sits inside it.
+    /// Drags inside this band get checked for files; the approach zone sits inside it.
     private var dragWatchRect: NSRect {
-        metrics.dragMagnetRect.insetBy(dx: -120, dy: -120)
+        metrics.dragApproachRect.insetBy(dx: -80, dy: -80)
     }
 
     /// Area the pointer may wander in before an open shelf closes.
@@ -457,6 +463,7 @@ final class NotchWindowManager: NSObject, ObservableObject {
             return
         }
         engine.pruneMissing()
+        hoverAnchor = nil
         openReason = reason
         // Grow the (transparent) window first, then animate the shelf inside it.
         resizeWork?.cancel()
@@ -545,18 +552,39 @@ final class NotchWindowManager: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func scheduleHoverOpen() {
+    /// The shelf opens once the pointer rests on the notch, not as it passes
+    /// by: sliding along the menu bar crosses the notch without stopping, so
+    /// every bit of travel restarts the wait.
+    private func noteHover(at loc: NSPoint) {
+        if hoverAnchor == nil {
+            let rect = hoverOpenRect
+            hoverEnteredFromSide = min(loc.x - rect.minX, rect.maxX - loc.x) < loc.y - rect.minY
+        }
+        if let anchor = hoverAnchor, hoverOpenWork != nil,
+           hypot(loc.x - anchor.x, loc.y - anchor.y) <= Self.hoverRestRadius { return }
+        hoverAnchor = loc
+        cancelHoverOpen()
+        // Coming along the menu bar is usually on the way to something else.
+        scheduleHoverOpen(after: hoverEnteredFromSide ? 0.45 : 0.15)
+    }
+
+    private func scheduleHoverOpen(after delay: TimeInterval) {
         guard hoverOpenWork == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.hoverOpenWork = nil
-            if self.hoverOpenRect.contains(NSEvent.mouseLocation),
-               NSEvent.pressedMouseButtons == 0 {
-                self.expand(.hover)
+            guard self.hoverOpenRect.contains(NSEvent.mouseLocation),
+                  NSEvent.pressedMouseButtons == 0 else { return }
+            // Mission Control or another app's menu is open: the pointer is
+            // there for that. Wait until it leaves the notch and comes back.
+            if SystemOverlays.blockShelf {
+                self.hoverSuppressedUntilExit = true
+                return
             }
+            self.expand(.hover)
         }
         hoverOpenWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     /// Something (a menu, Quick Look, a drag out) is using the shelf, so it must stay put.
@@ -597,8 +625,12 @@ final class NotchWindowManager: NSObject, ObservableObject {
     /// heading for the notch. Stops as soon as the button is released.
     private var dragPollTimer: Timer?
 
+    /// Recent pointer positions during a drag, for which way it's heading.
+    private var dragTrail: [(time: TimeInterval, point: NSPoint)] = []
+
     private func startDragPolling() {
         guard dragPollTimer == nil else { return }
+        dragTrail = []
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollDrag() }
         }
@@ -614,7 +646,46 @@ final class NotchWindowManager: NSObject, ObservableObject {
             if externalDragInProgress { externalDragFinished() }
             return
         }
-        handleExternalDrag(at: NSEvent.mouseLocation)
+        let loc = NSEvent.mouseLocation, now = ProcessInfo.processInfo.systemUptime
+        dragTrail.append((now, loc))
+        dragTrail.removeAll { now - $0.time > 0.2 }
+        handleExternalDrag(at: loc)
+    }
+
+    /// How fast the drag is moving (pt/s) and how closely it aims at the notch
+    /// (cosine of the angle off it: 1 dead on, below 0 moving away), over the
+    /// last ~0.2 s. Nil until there's enough of a trail to tell.
+    private func dragHeading() -> (speed: CGFloat, aim: CGFloat, rising: Bool)? {
+        guard let first = dragTrail.first, let last = dragTrail.last, last.time - first.time >= 0.06 else { return nil }
+        let dt = last.time - first.time
+        let vx = (last.point.x - first.point.x) / dt, vy = (last.point.y - first.point.y) / dt
+        let speed = hypot(vx, vy)
+        let target = metrics.notchAimPoint(from: last.point)
+        let dx = target.x - last.point.x, dy = target.y - last.point.y
+        let distance = hypot(dx, dy)
+        guard speed > 0, distance > 1 else { return (speed, 1, vy > 0) }
+        return (speed, (vx * dx + vy * dy) / (speed * distance), vy > 0)
+    }
+
+    /// A drag counts as moving (rather than hovering over something) above this speed.
+    private static let dragMovingSpeed: CGFloat = 150
+    /// Within ~35° of the notch counts as heading for it.
+    private static let dragAimCosine = cos(35 * CGFloat.pi / 180)
+
+    /// Whether the drag should have the shelf open: it reached the notch, or
+    /// it's moving toward it (and, once open, hasn't turned away).
+    private func dragWantsShelf(at loc: NSPoint) -> Bool {
+        if DragOpenMode.current == .dragStart || metrics.dragArrivalRect.contains(loc) { return true }
+        if isExpanded, keepOpenRect.contains(loc) { return true }
+        guard metrics.dragApproachRect.contains(loc) else { return false }
+        let heading = dragHeading()
+        if isExpanded {
+            // Pausing on the way up keeps it open; only moving away closes it.
+            guard let heading else { return true }
+            return heading.speed < Self.dragMovingSpeed || heading.aim > 0
+        }
+        guard let heading else { return false }
+        return heading.speed >= Self.dragMovingSpeed && heading.rising && heading.aim >= Self.dragAimCosine
     }
 
     private func setMoveMonitorActive(_ active: Bool) {
@@ -655,9 +726,10 @@ final class NotchWindowManager: NSObject, ObservableObject {
         if !isExpanded {
             if hoverOpenRect.contains(loc) {
                 // A held button means a text selection or window drag passing by, not a hover.
-                if !hoverSuppressedUntilExit, NSEvent.pressedMouseButtons == 0 { scheduleHoverOpen() }
+                if !hoverSuppressedUntilExit, NSEvent.pressedMouseButtons == 0 { noteHover(at: loc) }
             } else {
                 hoverSuppressedUntilExit = false
+                hoverAnchor = nil
                 cancelHoverOpen()
             }
         } else if openReason == .peek {
@@ -692,7 +764,8 @@ final class NotchWindowManager: NSObject, ObservableObject {
             externalDragInProgress = true
         }
 
-        let near = openOnDragStart || metrics.dragMagnetRect.contains(loc) || (isExpanded && keepOpenRect.contains(loc))
+        // Mission Control's Spaces bar sits under the notch; drags there are for it.
+        let near = dragWantsShelf(at: loc) && (isExpanded || !SystemOverlays.blockShelf)
         if near {
             showDropZone()
         } else if isExpanded, !isSticky {

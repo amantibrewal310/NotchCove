@@ -2,17 +2,19 @@ import AppKit
 
 /// When a file drag opens the shelf (menu bar → Open Shelf While Dragging).
 enum DragOpenMode: String, Setting {
-    /// Opens without pushing into the screen edge, which triggers Mission Control.
+    /// Opens for every file drag, wherever it goes.
     case dragStart
+    /// Opens only for a drag moving toward the notch, before it reaches the
+    /// screen edge (pushing into it triggers Mission Control).
     case nearNotch
 
     static let defaultsKey = "DragOpenMode"
-    static let defaultValue = DragOpenMode.dragStart
+    static let defaultValue = DragOpenMode.nearNotch
 
     var title: String {
         switch self {
         case .dragStart: "As Soon as a Drag Starts"
-        case .nearNotch: "Only Near the Notch"
+        case .nearNotch: "When Heading for the Notch"
         }
     }
 }
@@ -126,9 +128,22 @@ struct NotchMetrics: Equatable {
         topCenteredRect(width: shelfWidth, height: shelfHeight)
     }
 
-    /// Area where an incoming drag pulls the shelf open: a generous zone around the notch.
-    var dragMagnetRect: NSRect {
-        topCenteredRect(width: max(notchWidth + 240, 420), height: notchHeight + 70)
+    /// A drag here has reached the notch and opens the shelf whichever way it's
+    /// moving. Kept shallow, so a drop onto browser tabs or a toolbar just below
+    /// the menu bar doesn't trip it.
+    var dragArrivalRect: NSRect {
+        topCenteredRect(width: notchWidth + 120, height: notchHeight + 12)
+    }
+
+    /// A drag here opens the shelf only while it's heading for the notch.
+    var dragApproachRect: NSRect {
+        topCenteredRect(width: max(notchWidth + 500, 680), height: notchHeight + 260)
+    }
+
+    /// Point on the notch's bottom edge nearest to `point`: where a drag aims.
+    func notchAimPoint(from point: NSPoint) -> NSPoint {
+        let notch = topCenteredRect(width: notchWidth, height: notchHeight)
+        return NSPoint(x: min(max(point.x, notch.minX), notch.maxX), y: notch.minY)
     }
 
     /// Rects in screen coordinates of the pinned targets (AirDrop, agent),

@@ -16,7 +16,8 @@ Built with a **Rust core engine** for high-performance file management and tempo
   - Sits flush with the MacBook camera notch (`NSScreen.safeAreaInsets`). On external or non-notched displays there's no notch to blend into, so it stays out of sight: a small tab at the top centre of the menu bar while items are waiting, nothing when the shelf is empty. Hover there and the shelf drops down. Prefer a black notch in the menu bar? Turn on *Always Show Virtual Notch*.
   - Hover the notch to peek, click it to keep it open until you click elsewhere, or press **⌃⌥C** from anywhere.
 - **Drag in, like Dropzone's Drop Bar**
-  - The shelf opens with a drop zone as soon as you start dragging files, so you never have to push into the top edge (which triggers Mission Control). Release anywhere else and it closes itself. Prefer the quieter behaviour? *Open Shelf While Dragging → Only Near the Notch*.
+  - The shelf opens with a drop zone when a file drag heads for the notch, well before the top edge (pushing into it triggers Mission Control). Drags that pass along the top of the screen, say onto browser tabs, leave it closed. Turn away or release elsewhere and it closes itself. Want it for every drag? *Open Shelf While Dragging → As Soon as a Drag Starts*.
+  - Hover opens it only when the pointer rests on the notch, not while sliding along the menu bar, and never while another app's menu or Mission Control is open.
   - Only real drag sessions trigger it. Moving windows or selecting text near the top of the screen does not.
   - Files dropped together stay together as a **stack**. Double-click a stack to open it, or right-click and choose *Split Stack*.
   - Accepts more than files: **promised files** (Mail, Photos, Safari), **images** from browsers, **links** (saved as `.webloc`), and **text** (saved as `.txt`). ⌘V pastes the clipboard onto the shelf.
